@@ -91,10 +91,10 @@ fun PruebasScreen(
             Button(
                 onClick = {
                     val exito = corpalivViewModel.registrarNuevoUsuario(
-                    nombre = nombre,
-                    email = email,
-                    clave = clavePlana,
-                    role = UserRole.ADMIN_TEAM
+                        username = email.substringBefore("@").ifBlank { "admin" },
+                        email = email,
+                        clave = clavePlana,
+                        nombre = nombre
                     )
                     if (exito) {
                         corpalivViewModel.selectTab(4)

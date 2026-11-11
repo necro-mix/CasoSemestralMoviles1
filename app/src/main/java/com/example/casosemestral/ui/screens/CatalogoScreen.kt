@@ -45,6 +45,8 @@ import java.util.Locale
 
 @Composable
 fun CatalogoScreen(
+    products: List<Product> = CorpalivRepository.products,
+    programs: List<Program> = CorpalivRepository.programs,
     selectedCategory: String,
     onCategorySelected: (String) -> Unit,
     onProductInquiry: (Product) -> Unit,
@@ -120,7 +122,7 @@ fun CatalogoScreen(
                 )
             }
 
-            val filteredProducts = CorpalivRepository.products.filter { product ->
+            val filteredProducts = products.filter { product ->
                 when (selectedCategory) {
                     "Todos" -> true
                     else -> product.category == selectedCategory
@@ -144,7 +146,7 @@ fun CatalogoScreen(
                 )
             }
 
-            items(CorpalivRepository.programs) { program ->
+            items(programs) { program ->
                 ProgramCard(program = program, onInquire = { onProgramInquiry(program) })
             }
         }
@@ -158,6 +160,7 @@ fun ProductCard(
     product: Product,
     onInquire: () -> Unit
 ) {
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),

@@ -249,12 +249,16 @@ fun MainApp(corpalivViewModel: CorpalivViewModel = viewModel()) {
                             onNavigateToContacto = { corpalivViewModel.selectTab(3) }
                         )
                         1 -> CatalogoScreen(
+                            products = uiState.products,
+                            programs = uiState.programs,
                             selectedCategory = uiState.selectedCatalogCategory,
                             onCategorySelected = { category -> corpalivViewModel.setCatalogCategory(category) },
                             onProductInquiry = { product -> corpalivViewModel.initiateProductInquiry(product) },
                             onProgramInquiry = { program -> corpalivViewModel.initiateProgramInquiry(program) }
                         )
-                        2 -> HistoriasScreen()
+                        2 -> HistoriasScreen(
+                            stories = uiState.successStories
+                        )
                         3 -> ContactoScreen(
                             uiState = uiState,
                             onNameChanged = { corpalivViewModel.updateFormName(it) },
@@ -293,6 +297,7 @@ fun MainApp(corpalivViewModel: CorpalivViewModel = viewModel()) {
             currentUserName = uiState.userProfileName,
             currentUserImageUrl = uiState.userProfileUrl,
             errorMessage = uiState.authErrorMessage,
+            registrationFieldErrors = uiState.registrationFieldErrors,
             onDismiss = {
                 showLoginSheet = false
                 corpalivViewModel.clearAuthErrorMessage()
@@ -304,12 +309,13 @@ fun MainApp(corpalivViewModel: CorpalivViewModel = viewModel()) {
                 }
                 success
             },
-            onRegister = { nombre, email, password, role ->
-                val success = corpalivViewModel.registrarNuevoUsuario(nombre, email, password, role)
-                if (success && role == UserRole.ADMIN_TEAM) {
-                    corpalivViewModel.selectTab(4)
-                }
-                success
+            onRegister = { username, email, password, nombre ->
+                corpalivViewModel.registrarNuevoUsuario(
+                    username = username,
+                    email = email,
+                    clave = password,
+                    nombre = nombre
+                )
             },
             onChangeProfilePicture = { newUrl: String ->
                 corpalivViewModel.updateProfileImage(newUrl)

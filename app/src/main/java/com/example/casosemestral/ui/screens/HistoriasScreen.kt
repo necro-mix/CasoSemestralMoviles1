@@ -33,7 +33,9 @@ import com.example.casosemestral.data.CorpalivRepository
 import com.example.casosemestral.data.SuccessStory
 
 @Composable
-fun HistoriasScreen() {
+fun HistoriasScreen(
+    stories: List<SuccessStory> = CorpalivRepository.successStories
+) {
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -58,7 +60,7 @@ fun HistoriasScreen() {
             }
         }
 
-        items(CorpalivRepository.successStories) { story ->
+        items(stories) { story ->
             StoryCard(story = story)
         }
 
