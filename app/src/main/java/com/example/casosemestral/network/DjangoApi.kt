@@ -22,7 +22,7 @@ import retrofit2.http.Path
 
 object ApiConfig {
     // URL base centralizada configurada al servidor Django
-    var baseUrl: String = "http://190.20.209.18:12696/api/v1/"
+    var baseUrl: String = "http://190.20.198.99:12696/api/v1/"
 }
 
 object SessionManager {
@@ -115,7 +115,7 @@ data class ActualizarContactadoRequest(
     val contactado: Boolean = true
 )
 
-// --- INTERFAZ RETROFIT ---
+// --- INTERFAZ ---
 
 interface DjangoApiService {
 

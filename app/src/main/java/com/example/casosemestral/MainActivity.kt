@@ -68,7 +68,6 @@ import com.example.casosemestral.ui.screens.CatalogoScreen
 import com.example.casosemestral.ui.screens.ContactoScreen
 import com.example.casosemestral.ui.screens.HistoriasScreen
 import com.example.casosemestral.ui.screens.InicioScreen
-import com.example.casosemestral.ui.screens.PruebasScreen
 import com.example.casosemestral.ui.screens.SolicitudesAdminScreen
 import com.example.casosemestral.ui.theme.CasoSemestralTheme
 
@@ -131,17 +130,6 @@ fun MainApp(corpalivViewModel: CorpalivViewModel = viewModel()) {
                 containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
                 tonalElevation = 8.dp
             ) {
-                NavigationBarItem(
-                selected = uiState.selectedTab == 5,
-                onClick = { corpalivViewModel.selectTab(5) },
-                icon = { Icon(Icons.Default.Adb, contentDescription = "Pruebas") },
-                label = { Text("espacio pa wear", fontSize = 11.sp) },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                    indicatorColor = MaterialTheme.colorScheme.primaryContainer
-                )
-            )
                 NavigationBarItem(
                     selected = uiState.selectedTab == 0,
                     onClick = { corpalivViewModel.selectTab(0) },
@@ -274,10 +262,6 @@ fun MainApp(corpalivViewModel: CorpalivViewModel = viewModel()) {
                             registrations = uiState.receivedRegistrations,
                             onMarkAsContacted = { id -> corpalivViewModel.markAsContacted(id) },
                             onDeleteRegistration = { id -> corpalivViewModel.eliminarRegistroInteres(id) }
-                        )
-                        5 -> PruebasScreen(
-
-                            onSubmit = { showLoginSheet = true }//corpalivViewModel.registrarNuevoUsuario(it)
                         )
                         else -> InicioScreen(
                             onNavigateToCatalogo = { corpalivViewModel.selectTab(1) },
