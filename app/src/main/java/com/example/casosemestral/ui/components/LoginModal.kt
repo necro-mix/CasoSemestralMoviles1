@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.util.Patterns
+import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.border
@@ -33,7 +34,10 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -90,9 +94,19 @@ fun LoginModal(
     registrationFieldErrors: RegistrationFieldErrors = RegistrationFieldErrors(),
     onDismiss: () -> Unit,
     onLogin: (email: String, clave: String) -> Boolean,
-    onRegister: (username: String, email: String, clave: String, nombre: String) -> Boolean,
+    onRegister: (
+        username: String,
+        email: String,
+        clave: String,
+        nombre: String,
+        role: UserRole
+    ) -> Boolean,
     onChangeProfilePicture: ((String) -> Unit)? = null,
     onLogout: () -> Unit,
+    onUpdateProfile: (String) -> Unit,
+    onPasswordReset: (String) -> Unit,
+    profileFeedback: String? = null,
+    passwordResetMessage: String? = null,
     onClearError: () -> Unit
 ) {
     val coroutineScope = rememberCoroutineScope()
@@ -119,6 +133,9 @@ fun LoginModal(
 
     val context = LocalContext.current
     var showPhotoOptionsDialog by remember { mutableStateOf(false) }
+    var showProfileDialog by remember { mutableStateOf(false) }
+    var showPasswordResetDialog by remember { mutableStateOf(false) }
+    var permissionMessage by remember { mutableStateOf<String?>(null) }
 
     val galleryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -136,6 +153,17 @@ fun LoginModal(
             if (savedUriString != null) {
                 onChangeProfilePicture?.invoke(savedUriString)
             }
+
+        }
+    }
+
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            cameraLauncher.launch(null)
+        } else {
+            permissionMessage = "El permiso de cámara es necesario para tomar la foto."
         }
     }
 
@@ -163,7 +191,7 @@ fun LoginModal(
                     OutlinedButton(
                         onClick = {
                             showPhotoOptionsDialog = false
-                            cameraLauncher.launch(null)
+                            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
                         },
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
@@ -200,6 +228,82 @@ fun LoginModal(
                 }
             },
             shape = RoundedCornerShape(24.dp)
+        )
+    }
+
+    if (showProfileDialog) {
+        var editedName by remember(currentUserName) { mutableStateOf(currentUserName) }
+        AlertDialog(
+            onDismissRequest = { showProfileDialog = false },
+            title = { Text("Editar perfil") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = editedName,
+                        onValueChange = { editedName = it },
+                        label = { Text("Nombre completo") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    profileFeedback?.let {
+                        Text(
+                            text = it,
+                            color = if (it.contains("correctamente")) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.error
+                            },
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { onUpdateProfile(editedName) }) {
+                    Text("Guardar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showProfileDialog = false }) {
+                    Text("Cancelar")
+                }
+            }
+        )
+    }
+
+    if (showPasswordResetDialog) {
+        var resetEmail by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showPasswordResetDialog = false },
+            title = { Text("Recuperar contraseña") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = resetEmail,
+                        onValueChange = { resetEmail = it },
+                        label = { Text("Correo registrado") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    passwordResetMessage?.let {
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { onPasswordReset(resetEmail) }) {
+                    Text("Enviar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPasswordResetDialog = false }) {
+                    Text("Cancelar")
+                }
+            }
         )
     }
 
@@ -312,19 +416,31 @@ fun LoginModal(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                Button(
-                    onClick = {
-                        onLogout()
-                        safeDismiss()
-                    },
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer
-                    ),
-                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("Cerrar Sesión", fontWeight = FontWeight.Bold)
+                    OutlinedButton(
+                        onClick = { showProfileDialog = true },
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) {
+                        Text("Editar perfil")
+                    }
+                    Button(
+                        onClick = {
+                            onLogout()
+                            safeDismiss()
+                        },
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer
+                        ),
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) {
+                        Text("Cerrar sesión", fontWeight = FontWeight.Bold)
+                    }
                 }
 
             } else {
@@ -446,6 +562,13 @@ fun LoginModal(
 
                     Spacer(modifier = Modifier.height(18.dp))
 
+                    TextButton(
+                        onClick = { showPasswordResetDialog = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("¿Olvidaste tu contraseña?")
+                    }
+
                     Button(
                         onClick = {
                             if (emailOrUser.isBlank() || password.isBlank()) return@Button
@@ -475,6 +598,8 @@ fun LoginModal(
                     var regConfirmPassword by remember { mutableStateOf("") }
                     var isPasswordVisible by remember { mutableStateOf(false) }
                     var localConfirmPasswordError by remember { mutableStateOf<String?>(null) }
+                    var selectedAccountRole by remember { mutableStateOf(UserRole.DONOR) }
+                    var roleMenuExpanded by remember { mutableStateOf(false) }
 
                     Text(
                         text = "Regístrate para colaborar y hacer seguimiento de tus aportes:",
@@ -504,6 +629,41 @@ fun LoginModal(
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.padding(start = 8.dp, top = 2.dp)
                         )
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    ExposedDropdownMenuBox(
+                        expanded = roleMenuExpanded,
+                        onExpandedChange = { roleMenuExpanded = !roleMenuExpanded }
+                    ) {
+                        OutlinedTextField(
+                            value = selectedAccountRole.roleName,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Tipo de cuenta") },
+                            trailingIcon = {
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = roleMenuExpanded)
+                            },
+                            modifier = Modifier
+                                .menuAnchor()
+                                .fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp)
+                        )
+                        ExposedDropdownMenu(
+                            expanded = roleMenuExpanded,
+                            onDismissRequest = { roleMenuExpanded = false }
+                        ) {
+                            listOf(UserRole.DONOR, UserRole.VOLUNTEER).forEach { role ->
+                                DropdownMenuItem(
+                                    text = { Text(role.roleName) },
+                                    onClick = {
+                                        selectedAccountRole = role
+                                        roleMenuExpanded = false
+                                    }
+                                )
+                            }
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
@@ -646,7 +806,13 @@ fun LoginModal(
                             localConfirmPasswordError = null
                             isAuthenticating = true
                             try {
-                                onRegister(regUsername, regEmail, regPassword, regNombre)
+                                onRegister(
+                                    regUsername,
+                                    regEmail,
+                                    regPassword,
+                                    regNombre,
+                                    selectedAccountRole
+                                )
                             } catch (e: Exception) {
                                 e.printStackTrace()
                                 isAuthenticating = false

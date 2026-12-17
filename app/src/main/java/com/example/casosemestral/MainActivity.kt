@@ -234,7 +234,11 @@ fun MainApp(corpalivViewModel: CorpalivViewModel = viewModel()) {
                     when (targetTab) {
                         0 -> InicioScreen(
                             onNavigateToCatalogo = { corpalivViewModel.selectTab(1) },
-                            onNavigateToContacto = { corpalivViewModel.selectTab(3) }
+                            onNavigateToContacto = { corpalivViewModel.selectTab(3) },
+                            externalCountry = uiState.externalCountry,
+                            isExternalApiLoading = uiState.isExternalApiLoading,
+                            externalApiError = uiState.externalApiError,
+                            onRetryExternalApi = { corpalivViewModel.cargarApiExterna() }
                         )
                         1 -> CatalogoScreen(
                             products = uiState.products,
@@ -255,6 +259,7 @@ fun MainApp(corpalivViewModel: CorpalivViewModel = viewModel()) {
                             onOrganizationChanged = { corpalivViewModel.updateFormOrganization(it) },
                             onTypeChanged = { corpalivViewModel.updateFormType(it) },
                             onMessageChanged = { corpalivViewModel.updateFormMessage(it) },
+                            onAcceptanceChanged = { corpalivViewModel.updateContactAcceptance(it) },
                             onSubmit = { corpalivViewModel.submitInterestRegistration() },
                             onDismissSuccessDialog = { corpalivViewModel.resetFormSubmission() }
                         )
@@ -265,7 +270,11 @@ fun MainApp(corpalivViewModel: CorpalivViewModel = viewModel()) {
                         )
                         else -> InicioScreen(
                             onNavigateToCatalogo = { corpalivViewModel.selectTab(1) },
-                            onNavigateToContacto = { corpalivViewModel.selectTab(3) }
+                            onNavigateToContacto = { corpalivViewModel.selectTab(3) },
+                            externalCountry = uiState.externalCountry,
+                            isExternalApiLoading = uiState.isExternalApiLoading,
+                            externalApiError = uiState.externalApiError,
+                            onRetryExternalApi = { corpalivViewModel.cargarApiExterna() }
                         )
                     }
                 }
@@ -293,12 +302,13 @@ fun MainApp(corpalivViewModel: CorpalivViewModel = viewModel()) {
                 }
                 success
             },
-            onRegister = { username, email, password, nombre ->
+            onRegister = { username, email, password, nombre, role ->
                 corpalivViewModel.registrarNuevoUsuario(
                     username = username,
                     email = email,
                     clave = password,
-                    nombre = nombre
+                    nombre = nombre,
+                    role = role
                 )
             },
             onChangeProfilePicture = { newUrl: String ->
@@ -308,6 +318,10 @@ fun MainApp(corpalivViewModel: CorpalivViewModel = viewModel()) {
                 corpalivViewModel.logout()
                 corpalivViewModel.selectTab(0)
             },
+            onUpdateProfile = { corpalivViewModel.actualizarPerfil(it) },
+            onPasswordReset = { corpalivViewModel.solicitarRecuperacionPassword(it) },
+            profileFeedback = uiState.profileFeedback,
+            passwordResetMessage = uiState.passwordResetMessage,
             onClearError = { corpalivViewModel.clearAuthErrorMessage() }
         )
     }

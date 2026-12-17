@@ -12,4 +12,7 @@
 /captures
 .externalNativeBuild
 .cxx
+/signing/
+/app/release/
+/keystore.properties
 local.properties

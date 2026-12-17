@@ -1,6 +1,7 @@
 package com.example.casosemestral.network
 
 import com.google.gson.annotations.SerializedName
+import com.example.casosemestral.BuildConfig
 import okhttp3.Interceptor
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
@@ -21,8 +22,7 @@ import retrofit2.http.Path
 // --- CONFIGURACIÓN CENTRALIZADA ---
 
 object ApiConfig {
-    // URL base centralizada configurada al servidor Django
-    var baseUrl: String = "http://190.20.198.99:12696/api/v1/"
+    val baseUrl: String = BuildConfig.DJANGO_BASE_URL
 }
 
 object SessionManager {
@@ -46,7 +46,17 @@ data class RegistroRequest(
     val email: String,
     val password: String,
     @SerializedName("first_name") val firstName: String = "",
+    @SerializedName("last_name") val lastName: String = "",
+    val rol: String = "DONOR"
+)
+
+data class ProfileUpdateRequest(
+    @SerializedName("first_name") val firstName: String,
     @SerializedName("last_name") val lastName: String = ""
+)
+
+data class PasswordResetRequest(
+    val email: String
 )
 
 data class UsuarioDto(
@@ -199,11 +209,19 @@ interface DjangoApiService {
     @GET("auth/yo/")
     suspend fun getPerfilAutenticado(): Response<UsuarioDto>
 
+    @PATCH("auth/yo/")
+    suspend fun actualizarPerfil(@Body request: ProfileUpdateRequest): Response<UsuarioDto>
+
     @Multipart
     @PATCH("auth/yo/")
     suspend fun actualizarFotoPerfil(
         @Part fotoPerfil: MultipartBody.Part
     ): Response<UsuarioDto>
+
+    @POST("auth/password-reset/")
+    suspend fun solicitarRecuperacionPassword(
+        @Body request: PasswordResetRequest
+    ): Response<Unit>
 }
 
 // --- SINGLETON RETROFIT CLIENT ---
@@ -222,7 +240,11 @@ object RetrofitClient {
     }
 
     private val loggingInterceptor = HttpLoggingInterceptor().apply {
-        level = HttpLoggingInterceptor.Level.BODY
+        level = if (BuildConfig.DEBUG) {
+            HttpLoggingInterceptor.Level.BASIC
+        } else {
+            HttpLoggingInterceptor.Level.NONE
+        }
     }
 
     private val okHttpClient = OkHttpClient.Builder()

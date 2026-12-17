@@ -6,6 +6,7 @@ import android.net.Uri
 import android.util.Patterns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.casosemestral.CasoSemestralApplication
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
@@ -15,10 +16,20 @@ import com.example.casosemestral.data.CorpalivRepository
 import com.example.casosemestral.data.InterestRegistration
 import com.example.casosemestral.data.Product
 import com.example.casosemestral.data.Program
+import com.example.casosemestral.data.RegistrationRepository
 import com.example.casosemestral.data.SuccessStory
 import com.example.casosemestral.data.UserRole
+import com.example.casosemestral.domain.FormValidator
+import com.example.casosemestral.domain.AppOutcome
+import com.example.casosemestral.domain.InterestFormErrors
+import com.example.casosemestral.domain.UserRoleMapper
+import com.example.casosemestral.domain.fold
 import com.example.casosemestral.network.ActualizarContactadoRequest
 import com.example.casosemestral.network.AuthTokenRequest
+import com.example.casosemestral.network.CountryDto
+import com.example.casosemestral.network.ExternalApiClient
+import com.example.casosemestral.network.PasswordResetRequest
+import com.example.casosemestral.network.ProfileUpdateRequest
 import com.example.casosemestral.network.RegistroInteresDto
 import com.example.casosemestral.network.RegistroRequest
 import com.example.casosemestral.network.RetrofitClient
@@ -57,11 +68,19 @@ data class CorpalivUiState(
     val programs: List<Program> = CorpalivRepository.programs,
     val successStories: List<SuccessStory> = CorpalivRepository.successStories,
     val authErrorMessage: String? = null,
-    val registrationFieldErrors: RegistrationFieldErrors = RegistrationFieldErrors()
+    val registrationFieldErrors: RegistrationFieldErrors = RegistrationFieldErrors(),
+    val formFieldErrors: InterestFormErrors = InterestFormErrors(),
+    val externalCountry: CountryDto? = null,
+    val isExternalApiLoading: Boolean = false,
+    val externalApiError: String? = null,
+    val profileFeedback: String? = null,
+    val passwordResetMessage: String? = null
 )
 
 class CorpalivViewModel(application: Application) : AndroidViewModel(application) {
 
+    private val registrationRepository: RegistrationRepository =
+        (application as CasoSemestralApplication).registrationRepository
     private val _uiState = MutableStateFlow(CorpalivUiState())
     val uiState: StateFlow<CorpalivUiState> = _uiState.asStateFlow()
 
@@ -77,7 +96,9 @@ class CorpalivViewModel(application: Application) : AndroidViewModel(application
                 )
             }
         }
+        cargarRegistrosLocales()
         cargarDatosDesdeAPI()
+        cargarApiExterna()
     }
 
     fun cargarDatosDesdeAPI() {
@@ -86,6 +107,73 @@ class CorpalivViewModel(application: Application) : AndroidViewModel(application
         cargarHistoriasAPI()
         if (SessionManager.authToken != null && _uiState.value.currentUserRole == UserRole.ADMIN_TEAM) {
             cargarRegistros()
+        }
+    }
+
+    private fun cargarRegistrosLocales() {
+        viewModelScope.launch {
+            registrationRepository.getCachedOutcome().fold(
+                onSuccess = { cached ->
+                    _uiState.update { it.copy(receivedRegistrations = cached) }
+                },
+                onEmpty = {},
+                onError = { message, error ->
+                    error?.let {
+                        CrashLogger.saveCrashLog(getApplication(), it, "ViewModel_cargarRegistrosLocales")
+                    }
+                    _uiState.update { it.copy(formErrorMessage = message) }
+                }
+            )
+        }
+    }
+
+    fun cargarApiExterna() {
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(isExternalApiLoading = true, externalApiError = null)
+            }
+            try {
+                val response = ExternalApiClient.service.getAmericanCountries()
+                if (response.isSuccessful) {
+                    val country = response.body()
+                        ?.filter { it.population > 0 }
+                        ?.minByOrNull { it.population }
+                    _uiState.update {
+                        it.copy(
+                            externalCountry = country,
+                            isExternalApiLoading = false,
+                            externalApiError = if (country == null) {
+                                "La API pública no devolvió países disponibles."
+                            } else {
+                                null
+                            }
+                        )
+                    }
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            isExternalApiLoading = false,
+                            externalApiError = "No fue posible consultar la API pública (${response.code()})."
+                        )
+                    }
+                }
+            } catch (e: java.io.IOException) {
+                CrashLogger.saveCrashLog(getApplication(), e, "ViewModel_cargarApiExterna")
+                _uiState.update {
+                    it.copy(
+                        isExternalApiLoading = false,
+                        externalApiError = "Sin conexión con la API pública."
+                    )
+                }
+            } catch (e: retrofit2.HttpException) {
+                CrashLogger.saveCrashLog(getApplication(), e, "ViewModel_cargarApiExterna")
+                _uiState.update {
+                    it.copy(
+                        isExternalApiLoading = false,
+                        externalApiError = "La API pública rechazó la consulta (${e.code()})."
+                    )
+                }
+            }
         }
     }
 
@@ -193,6 +281,7 @@ class CorpalivViewModel(application: Application) : AndroidViewModel(application
                         )
                     }
                     _uiState.update { it.copy(receivedRegistrations = apiList) }
+                    registrationRepository.replaceCachedRegistrations(apiList)
                 }
             } catch (_: Throwable) {
                 // Petición no autorizada o error de red silencioso para no generar excepciones en consola
@@ -218,7 +307,12 @@ class CorpalivViewModel(application: Application) : AndroidViewModel(application
 
     fun updateFormName(name: String) {
         try {
-            _uiState.update { it.copy(formState = it.formState.copy(fullName = name)) }
+            _uiState.update {
+                it.copy(
+                    formState = it.formState.copy(fullName = name),
+                    formFieldErrors = it.formFieldErrors.copy(fullName = null)
+                )
+            }
         } catch (t: Throwable) {
             CrashLogger.saveCrashLog(getApplication(), t, "ViewModel_updateFormName")
         }
@@ -226,7 +320,12 @@ class CorpalivViewModel(application: Application) : AndroidViewModel(application
 
     fun updateFormEmail(email: String) {
         try {
-            _uiState.update { it.copy(formState = it.formState.copy(email = email)) }
+            _uiState.update {
+                it.copy(
+                    formState = it.formState.copy(email = email),
+                    formFieldErrors = it.formFieldErrors.copy(email = null)
+                )
+            }
         } catch (t: Throwable) {
             CrashLogger.saveCrashLog(getApplication(), t, "ViewModel_updateFormEmail")
         }
@@ -234,7 +333,12 @@ class CorpalivViewModel(application: Application) : AndroidViewModel(application
 
     fun updateFormPhone(phone: String) {
         try {
-            _uiState.update { it.copy(formState = it.formState.copy(phone = phone)) }
+            _uiState.update {
+                it.copy(
+                    formState = it.formState.copy(phone = phone),
+                    formFieldErrors = it.formFieldErrors.copy(phone = null)
+                )
+            }
         } catch (t: Throwable) {
             CrashLogger.saveCrashLog(getApplication(), t, "ViewModel_updateFormPhone")
         }
@@ -258,9 +362,23 @@ class CorpalivViewModel(application: Application) : AndroidViewModel(application
 
     fun updateFormMessage(msg: String) {
         try {
-            _uiState.update { it.copy(formState = it.formState.copy(message = msg)) }
+            _uiState.update {
+                it.copy(
+                    formState = it.formState.copy(message = msg),
+                    formFieldErrors = it.formFieldErrors.copy(message = null)
+                )
+            }
         } catch (t: Throwable) {
             CrashLogger.saveCrashLog(getApplication(), t, "ViewModel_updateFormMessage")
+        }
+    }
+
+    fun updateContactAcceptance(accepted: Boolean) {
+        _uiState.update {
+            it.copy(
+                formState = it.formState.copy(acceptedContact = accepted),
+                formFieldErrors = it.formFieldErrors.copy(acceptance = null)
+            )
         }
     }
 
@@ -300,12 +418,24 @@ class CorpalivViewModel(application: Application) : AndroidViewModel(application
 
     fun submitInterestRegistration() {
         val state = _uiState.value.formState
-        if (state.fullName.isBlank() || state.email.isBlank()) {
-            _uiState.update { it.copy(formErrorMessage = "Por favor completa tu nombre y correo electrónico.") }
+        val errors = FormValidator.validateInterest(state)
+        if (errors.hasErrors) {
+            _uiState.update {
+                it.copy(
+                    formFieldErrors = errors,
+                    formErrorMessage = "Revisa los campos marcados antes de enviar."
+                )
+            }
             return
         }
 
-        _uiState.update { it.copy(isFormSubmitting = true, formErrorMessage = null) }
+        _uiState.update {
+            it.copy(
+                isFormSubmitting = true,
+                formErrorMessage = null,
+                formFieldErrors = InterestFormErrors()
+            )
+        }
 
         // Enviar públicamente a la API REST (POST /api/v1/registros-interes/)
         viewModelScope.launch {
@@ -358,7 +488,8 @@ class CorpalivViewModel(application: Application) : AndroidViewModel(application
                     isFormSubmittedSuccessfully = false,
                     formState = InterestRegistration(),
                     selectedProductForInquiry = null,
-                    selectedProgramForInquiry = null
+                    selectedProgramForInquiry = null,
+                    formFieldErrors = InterestFormErrors()
                 )
             }
         } catch (t: Throwable) {
@@ -388,6 +519,7 @@ class CorpalivViewModel(application: Application) : AndroidViewModel(application
             } catch (t: Throwable) {
                 CrashLogger.saveCrashLog(getApplication(), t, "ViewModel_eliminarRegistroInteres_API")
             } finally {
+                registrationRepository.deleteCachedRegistration(registrationId)
                 cargarRegistros()
             }
         }
@@ -432,32 +564,27 @@ class CorpalivViewModel(application: Application) : AndroidViewModel(application
         username: String,
         email: String,
         clave: String,
-        nombre: String = ""
+        nombre: String = "",
+        role: UserRole = UserRole.DONOR
     ): Boolean {
         // Limpiar errores previos
         _uiState.update { it.copy(registrationFieldErrors = RegistrationFieldErrors(), authErrorMessage = null) }
 
-        var usernameErr: String? = null
-        var emailErr: String? = null
-        var passwordErr: String? = null
-
-        if (username.isBlank()) {
-            usernameErr = "El nombre de usuario es obligatorio."
-        }
-        if (email.isBlank() || !Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
-            emailErr = "Ingresa un correo electrónico válido (ej: persona@dominio.com)."
-        }
-        if (clave.length < 8) {
-            passwordErr = "La contraseña debe tener al menos 8 caracteres."
-        }
-
-        if (usernameErr != null || emailErr != null || passwordErr != null) {
+        val accountErrors = FormValidator.validateAccount(
+            username = username,
+            email = email,
+            password = clave,
+            confirmation = clave,
+            name = nombre
+        )
+        if (accountErrors.hasErrors) {
             _uiState.update {
                 it.copy(
                     registrationFieldErrors = RegistrationFieldErrors(
-                        usernameError = usernameErr,
-                        emailError = emailErr,
-                        passwordError = passwordErr
+                        usernameError = accountErrors.username,
+                        emailError = accountErrors.email,
+                        passwordError = accountErrors.password,
+                        generalError = accountErrors.name
                     )
                 )
             }
@@ -472,7 +599,8 @@ class CorpalivViewModel(application: Application) : AndroidViewModel(application
                         email = email.trim(),
                         password = clave.trim(),
                         firstName = nombre.trim(),
-                        lastName = ""
+                        lastName = "",
+                        rol = if (role == UserRole.VOLUNTEER) "VOLUNTEER" else "DONOR"
                     )
                 )
 
@@ -480,7 +608,7 @@ class CorpalivViewModel(application: Application) : AndroidViewModel(application
                     val body = response.body()!!
                     SessionManager.authToken = body.token
                     val usuario = body.usuario
-                    val userRole = if (usuario.rol == "ADMIN_TEAM" || usuario.rol == "ADMIN" || usuario.rol == "STAFF") UserRole.ADMIN_TEAM else UserRole.DONOR
+                    val userRole = UserRoleMapper.fromApi(usuario.rol)
                     val nombreMostrar = "${usuario.firstName ?: ""} ${usuario.lastName ?: ""}".trim().ifBlank { usuario.username }
                     val profileUrl = usuario.fotoPerfilUrl ?: if (userRole == UserRole.ADMIN_TEAM) "https://picsum.photos/201" else "https://picsum.photos/200"
 
@@ -522,7 +650,7 @@ class CorpalivViewModel(application: Application) : AndroidViewModel(application
                 _uiState.update {
                     it.copy(
                         registrationFieldErrors = RegistrationFieldErrors(
-                            generalError = "No se pudo conectar con el servidor (http://192.168.1.94:8000/api/v1/)."
+                            generalError = "No se pudo conectar con el servidor Django."
                         )
                     )
                 }
@@ -552,7 +680,7 @@ class CorpalivViewModel(application: Application) : AndroidViewModel(application
                     val perfilResponse = RetrofitClient.apiService.getPerfilAutenticado()
                     if (perfilResponse.isSuccessful && perfilResponse.body() != null) {
                         val usuario = perfilResponse.body()!!
-                        val userRole = if (usuario.rol == "ADMIN_TEAM" || usuario.rol == "ADMIN" || usuario.rol == "STAFF") UserRole.ADMIN_TEAM else UserRole.DONOR
+                        val userRole = UserRoleMapper.fromApi(usuario.rol)
                         val nombreCompleto = "${usuario.firstName ?: ""} ${usuario.lastName ?: ""}".trim().ifBlank { usuario.username }
                         val profileUrl = usuario.fotoPerfilUrl ?: if (userRole == UserRole.ADMIN_TEAM) "https://picsum.photos/201" else "https://picsum.photos/200"
 
@@ -583,7 +711,7 @@ class CorpalivViewModel(application: Application) : AndroidViewModel(application
                 }
             } catch (t: Throwable) {
                 CrashLogger.saveCrashLog(getApplication(), t, "ViewModel_autenticarUsuario_API")
-                _uiState.update { it.copy(authErrorMessage = "Error de conexión con el servidor (192.168.1.94:8000).") }
+                _uiState.update { it.copy(authErrorMessage = "Error de conexión con el servidor Django.") }
             }
         }
         return true
@@ -599,6 +727,103 @@ class CorpalivViewModel(application: Application) : AndroidViewModel(application
             }
         } catch (t: Throwable) {
             CrashLogger.saveCrashLog(getApplication(), t, "ViewModel_clearAuthErrorMessage")
+        }
+    }
+
+    fun actualizarPerfil(nombreCompleto: String) {
+                val parts = nombreCompleto.trim().split(Regex("\\s+"), limit = 2)
+                if (parts.isEmpty() || parts.first().length < 2) {
+                    _uiState.update {
+                        it.copy(profileFeedback = "Ingresa un nombre válido.")
+                    }
+                    return
+                }
+
+                val firstName = parts.first()
+                val lastName = parts.getOrNull(1).orEmpty()
+                viewModelScope.launch {
+                    try {
+                        val response = RetrofitClient.apiService.actualizarPerfil(
+                            ProfileUpdateRequest(firstName = firstName, lastName = lastName)
+                        )
+                        if (response.isSuccessful && response.body() != null) {
+                            val usuario = response.body()!!
+                            val displayName = "${usuario.firstName.orEmpty()} ${usuario.lastName.orEmpty()}"
+                                .trim()
+                                .ifBlank { usuario.username }
+                            _uiState.update {
+                                it.copy(
+                                    userProfileName = displayName,
+                                    profileFeedback = "Perfil actualizado correctamente."
+                                )
+                            }
+                            SessionPreferences.saveSession(
+                                getApplication(),
+                                SessionManager.authToken.orEmpty(),
+                                _uiState.value.currentUserRole,
+                                displayName,
+                                _uiState.value.userProfileUrl
+                            )
+                        } else {
+                            _uiState.update {
+                                it.copy(profileFeedback = "El servidor no permitió actualizar el perfil (${response.code()}).")
+                            }
+                        }
+                    } catch (e: java.io.IOException) {
+                        CrashLogger.saveCrashLog(getApplication(), e, "ViewModel_actualizarPerfil")
+                        _uiState.update {
+                            it.copy(profileFeedback = "No hay conexión con el servidor.")
+                        }
+                    } catch (e: retrofit2.HttpException) {
+                        CrashLogger.saveCrashLog(getApplication(), e, "ViewModel_actualizarPerfil")
+                        _uiState.update {
+                            it.copy(profileFeedback = "El servidor rechazó la actualización (${e.code()}).")
+                        }
+                    }
+                }
+    }
+
+    fun solicitarRecuperacionPassword(email: String) {
+                if (!Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")
+                        .matches(email.trim())
+                ) {
+                    _uiState.update {
+                        it.copy(passwordResetMessage = "Ingresa un correo válido.")
+                    }
+                    return
+                }
+
+                viewModelScope.launch {
+                    try {
+                        val response = RetrofitClient.apiService.solicitarRecuperacionPassword(
+                            PasswordResetRequest(email.trim())
+                        )
+                        _uiState.update {
+                            it.copy(
+                                passwordResetMessage = if (response.isSuccessful) {
+                                    "Si el correo existe, recibirás instrucciones de recuperación."
+                                } else {
+                                    "No fue posible solicitar la recuperación (${response.code()})."
+                                }
+                            )
+                        }
+                    } catch (e: java.io.IOException) {
+                        CrashLogger.saveCrashLog(getApplication(), e, "ViewModel_solicitarRecuperacion")
+                        _uiState.update {
+                            it.copy(passwordResetMessage = "No hay conexión con el servidor.")
+                        }
+                    } catch (e: retrofit2.HttpException) {
+                        CrashLogger.saveCrashLog(getApplication(), e, "ViewModel_solicitarRecuperacion")
+                        _uiState.update {
+                            it.copy(passwordResetMessage = "El servidor rechazó la solicitud (${e.code()}).")
+                        }
+                    }
+                }
+    }
+
+    fun clearProfileFeedback() {
+        _uiState.update {
+            it.copy(profileFeedback = null, passwordResetMessage = null)
         }
     }
 

@@ -27,6 +27,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -62,6 +63,7 @@ fun ContactoScreen(
     onOrganizationChanged: (String) -> Unit,
     onTypeChanged: (CollaborationType) -> Unit,
     onMessageChanged: (String) -> Unit,
+    onAcceptanceChanged: (Boolean) -> Unit,
     onSubmit: () -> Unit,
     onDismissSuccessDialog: () -> Unit
 ) {
@@ -116,6 +118,10 @@ fun ContactoScreen(
                         },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp),
+                        isError = uiState.formFieldErrors.fullName != null,
+                        supportingText = uiState.formFieldErrors.fullName?.let {
+                            { Text(it, color = MaterialTheme.colorScheme.error) }
+                        },
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = MaterialTheme.colorScheme.primary,
                             unfocusedBorderColor = MaterialTheme.colorScheme.outline
@@ -133,6 +139,10 @@ fun ContactoScreen(
                         },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp),
+                        isError = uiState.formFieldErrors.email != null,
+                        supportingText = uiState.formFieldErrors.email?.let {
+                            { Text(it, color = MaterialTheme.colorScheme.error) }
+                        },
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = MaterialTheme.colorScheme.primary,
                             unfocusedBorderColor = MaterialTheme.colorScheme.outline
@@ -151,6 +161,10 @@ fun ContactoScreen(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp),
+                        isError = uiState.formFieldErrors.phone != null,
+                        supportingText = uiState.formFieldErrors.phone?.let {
+                            { Text(it, color = MaterialTheme.colorScheme.error) }
+                        },
                         singleLine = true
                     )
 
@@ -219,8 +233,39 @@ fun ContactoScreen(
                             .fillMaxWidth()
                             .height(120.dp),
                         shape = RoundedCornerShape(16.dp),
+                        isError = uiState.formFieldErrors.message != null,
+                        supportingText = uiState.formFieldErrors.message?.let {
+                            { Text(it, color = MaterialTheme.colorScheme.error) }
+                        },
                         maxLines = 4
                     )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = uiState.formState.acceptedContact,
+                            onCheckedChange = onAcceptanceChanged
+                        )
+                        Text(
+                            text = "Autorizo ser contactado por la fundación.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (uiState.formFieldErrors.acceptance != null) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            }
+                        )
+                    }
+                    uiState.formFieldErrors.acceptance?.let {
+                        Text(
+                            text = it,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(start = 4.dp)
+                        )
+                    }
 
                     // Mensaje de Error si aplica
                     if (uiState.formErrorMessage != null) {

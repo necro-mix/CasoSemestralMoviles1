@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 enum class UserRole(val roleName: String) {
     GUEST("Invitado"),
     DONOR("Donante / Empresa Colaboradora"),
+    VOLUNTEER("Voluntario de Salud"),
     ADMIN_TEAM("Equipo de Vinculación (Admin)")
 }
 
@@ -65,7 +66,8 @@ data class InterestRegistration(
     val organization: String = "",
     val type: CollaborationType = CollaborationType.DONACION_TRATAMIENTO,
     val message: String = "",
-    val isContacted: Boolean = false
+    val isContacted: Boolean = false,
+    val acceptedContact: Boolean = false
 )
 
 
