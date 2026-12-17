@@ -73,8 +73,6 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import coil.decode.GifDecoder
-import coil.decode.ImageDecoderDecoder
 import coil.request.ImageRequest
 import com.example.casosemestral.R
 import com.example.casosemestral.data.UserRole
@@ -332,13 +330,6 @@ fun LoginModal(
                             ImageRequest.Builder(context)
                                 .data(currentUserImageUrl)
                                 .crossfade(true)
-                                .decoderFactory(
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                                        ImageDecoderDecoder.Factory()
-                                    } else {
-                                        GifDecoder.Factory()
-                                    }
-                                )
                                 .build()
                         }
 

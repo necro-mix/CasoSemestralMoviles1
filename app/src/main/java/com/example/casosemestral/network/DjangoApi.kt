@@ -1,6 +1,9 @@
 package com.example.casosemestral.network
 
 import com.google.gson.annotations.SerializedName
+import com.google.gson.JsonElement
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
 import com.example.casosemestral.BuildConfig
 import okhttp3.Interceptor
 import okhttp3.MultipartBody
@@ -125,27 +128,50 @@ data class ActualizarContactadoRequest(
     val contactado: Boolean = true
 )
 
+inline fun <reified T> parseFlexibleList(jsonElement: JsonElement?): List<T> {
+    if (jsonElement == null || jsonElement.isJsonNull) return emptyList()
+    val gson = Gson()
+    return try {
+        if (jsonElement.isJsonArray) {
+            val type = object : TypeToken<List<T>>() {}.type
+            gson.fromJson<List<T>>(jsonElement, type) ?: emptyList()
+        } else if (jsonElement.isJsonObject) {
+            val obj = jsonElement.asJsonObject
+            if (obj.has("results") && obj.get("results").isJsonArray) {
+                val type = object : TypeToken<List<T>>() {}.type
+                gson.fromJson<List<T>>(obj.get("results"), type) ?: emptyList()
+            } else {
+                emptyList()
+            }
+        } else {
+            emptyList()
+        }
+    } catch (e: Exception) {
+        emptyList()
+    }
+}
+
 // --- INTERFAZ ---
 
 interface DjangoApiService {
 
     // --- PRODUCTOS ---
     @GET("productos/")
-    suspend fun getProductos(): Response<List<ProductoDto>>
+    suspend fun getProductos(): Response<JsonElement>
 
     @GET("productos/{id}/")
     suspend fun getProductoDetalle(@Path("id") id: String): Response<ProductoDto>
 
     // --- PROGRAMAS ---
     @GET("programas/")
-    suspend fun getProgramas(): Response<List<ProgramaDto>>
+    suspend fun getProgramas(): Response<JsonElement>
 
     @GET("programas/{id}/")
     suspend fun getProgramaDetalle(@Path("id") id: String): Response<ProgramaDto>
 
     // --- HISTORIAS DE ÉXITO ---
     @GET("historias-exito/")
-    suspend fun getHistoriasExito(): Response<List<HistoriaExitoDto>>
+    suspend fun getHistoriasExito(): Response<JsonElement>
 
     @GET("historias-exito/{id}/")
     suspend fun getHistoriaExitoDetalle(@Path("id") id: String): Response<HistoriaExitoDto>
@@ -155,7 +181,7 @@ interface DjangoApiService {
     suspend fun crearRegistroInteres(@Body dto: RegistroInteresDto): Response<RegistroInteresDto>
 
     @GET("registros-interes/")
-    suspend fun getRegistrosInteres(): Response<List<RegistroInteresDto>>
+    suspend fun getRegistrosInteres(): Response<JsonElement>
 
     @GET("registros-interes/{id}/")
     suspend fun getRegistroInteresDetalle(@Path("id") id: Long): Response<RegistroInteresDto>

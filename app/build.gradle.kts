@@ -76,7 +76,7 @@ android {
 
     buildTypes {
         debug {
-            buildConfigField("String", "DJANGO_BASE_URL", "\"http://190.20.198.99:12696/api/v1/\"")
+            buildConfigField("String", "DJANGO_BASE_URL", "\"http://192.168.1.18:42069/api/v1/\"")
             buildConfigField("String", "COUNTRIES_BASE_URL", "\"https://restcountries.com/v3.1/\"")
         }
         release {
@@ -86,7 +86,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            buildConfigField("String", "DJANGO_BASE_URL", "\"http://190.20.198.99:12696/api/v1/\"")
+            buildConfigField("String", "DJANGO_BASE_URL", "\"http://192.168.1.18:42069/api/v1/\"")
             buildConfigField("String", "COUNTRIES_BASE_URL", "\"https://restcountries.com/v3.1/\"")
 
             val keystorePath = providers.environmentVariable("CASOSEMESTRAL_KEYSTORE_PATH").orNull

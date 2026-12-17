@@ -58,8 +58,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
-import coil.decode.GifDecoder
-import coil.decode.ImageDecoderDecoder
 import coil.request.ImageRequest
 import com.example.casosemestral.data.UserRole
 import com.example.casosemestral.ui.CorpalivViewModel
@@ -348,13 +346,6 @@ fun ProfileIconButton(
             ImageRequest.Builder(context)
                 .data(imageUrl)
                 .crossfade(true)
-                .decoderFactory(
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                        ImageDecoderDecoder.Factory()
-                    } else {
-                        GifDecoder.Factory()
-                    }
-                )
                 .build()
         }
 

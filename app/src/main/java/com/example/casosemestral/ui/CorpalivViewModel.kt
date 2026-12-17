@@ -30,10 +30,14 @@ import com.example.casosemestral.network.CountryDto
 import com.example.casosemestral.network.ExternalApiClient
 import com.example.casosemestral.network.PasswordResetRequest
 import com.example.casosemestral.network.ProfileUpdateRequest
+import com.example.casosemestral.network.ProductoDto
+import com.example.casosemestral.network.ProgramaDto
+import com.example.casosemestral.network.HistoriaExitoDto
 import com.example.casosemestral.network.RegistroInteresDto
 import com.example.casosemestral.network.RegistroRequest
 import com.example.casosemestral.network.RetrofitClient
 import com.example.casosemestral.network.SessionManager
+import com.example.casosemestral.network.parseFlexibleList
 import com.example.casosemestral.util.CrashLogger
 import com.example.casosemestral.util.SessionPreferences
 import com.google.gson.Gson
@@ -135,9 +139,10 @@ class CorpalivViewModel(application: Application) : AndroidViewModel(application
             try {
                 val response = ExternalApiClient.service.getAmericanCountries()
                 if (response.isSuccessful) {
-                    val country = response.body()
-                        ?.filter { it.population > 0 }
-                        ?.minByOrNull { it.population }
+                    val list = parseFlexibleList<CountryDto>(response.body())
+                    val country = list
+                        .filter { it.population > 0 }
+                        .minByOrNull { it.population }
                     _uiState.update {
                         it.copy(
                             externalCountry = country,
@@ -181,8 +186,8 @@ class CorpalivViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             try {
                 val response = RetrofitClient.apiService.getProductos()
-                if (response.isSuccessful && response.body() != null) {
-                    val apiProducts = response.body()!!.map { dto ->
+                if (response.isSuccessful) {
+                    val apiProducts = parseFlexibleList<ProductoDto>(response.body()).map { dto ->
                         Product(
                             id = dto.id,
                             name = dto.nombre,
@@ -207,8 +212,8 @@ class CorpalivViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             try {
                 val response = RetrofitClient.apiService.getProgramas()
-                if (response.isSuccessful && response.body() != null) {
-                    val apiPrograms = response.body()!!.map { dto ->
+                if (response.isSuccessful) {
+                    val apiPrograms = parseFlexibleList<ProgramaDto>(response.body()).map { dto ->
                         Program(
                             id = dto.id,
                             title = dto.titulo,
@@ -233,8 +238,8 @@ class CorpalivViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             try {
                 val response = RetrofitClient.apiService.getHistoriasExito()
-                if (response.isSuccessful && response.body() != null) {
-                    val apiStories = response.body()!!.map { dto ->
+                if (response.isSuccessful) {
+                    val apiStories = parseFlexibleList<HistoriaExitoDto>(response.body()).map { dto ->
                         SuccessStory(
                             id = dto.id,
                             title = dto.titulo,
@@ -262,8 +267,8 @@ class CorpalivViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             try {
                 val response = RetrofitClient.apiService.getRegistrosInteres()
-                if (response.isSuccessful && response.body() != null) {
-                    val apiList = response.body()!!.map { dto ->
+                if (response.isSuccessful) {
+                    val apiList = parseFlexibleList<RegistroInteresDto>(response.body()).map { dto ->
                         val tipoEnum = try {
                             CollaborationType.valueOf(dto.tipoColaboracion)
                         } catch (_: Throwable) {
@@ -610,7 +615,7 @@ class CorpalivViewModel(application: Application) : AndroidViewModel(application
                     val usuario = body.usuario
                     val userRole = UserRoleMapper.fromApi(usuario.rol)
                     val nombreMostrar = "${usuario.firstName ?: ""} ${usuario.lastName ?: ""}".trim().ifBlank { usuario.username }
-                    val profileUrl = usuario.fotoPerfilUrl ?: if (userRole == UserRole.ADMIN_TEAM) "https://picsum.photos/201" else "https://picsum.photos/200"
+                    val profileUrl = usuario.fotoPerfilUrl
 
                     SessionPreferences.saveSession(getApplication(), body.token, userRole, nombreMostrar, profileUrl)
 
@@ -682,7 +687,7 @@ class CorpalivViewModel(application: Application) : AndroidViewModel(application
                         val usuario = perfilResponse.body()!!
                         val userRole = UserRoleMapper.fromApi(usuario.rol)
                         val nombreCompleto = "${usuario.firstName ?: ""} ${usuario.lastName ?: ""}".trim().ifBlank { usuario.username }
-                        val profileUrl = usuario.fotoPerfilUrl ?: if (userRole == UserRole.ADMIN_TEAM) "https://picsum.photos/201" else "https://picsum.photos/200"
+                        val profileUrl = usuario.fotoPerfilUrl
 
                         SessionPreferences.saveSession(getApplication(), token, userRole, nombreCompleto, profileUrl)
 
